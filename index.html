@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="favicon.png">
+  <title>India City — Dhool Nagar</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0c0a12; font-family: 'Arial Narrow', Impact, system-ui, sans-serif; color: #fff; }
+    canvas { display: block; }
+
+    /* === ROUND CIRCULAR RADAR (Top-Left) === */
+    #radarWrap {
+      position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top));
+      width: 132px; height: 132px; cursor: pointer;
+      border-radius: 50%; border: 3px solid rgba(255,255,255,0.82);
+      box-shadow: 0 0 0 2px rgba(10,12,16,0.92), 0 6px 18px rgba(0,0,0,0.68);
+      overflow: hidden; background: #263829; z-index: 10;
+    }
+    #mapZoomBadge {
+      position: absolute; left: 50%; transform: translateX(-50%); bottom: 4px;
+      background: rgba(10,12,16,0.82); color: #ffe082;
+      font: 800 8px/1.2 system-ui, sans-serif; padding: 1px 6px;
+      border-radius: 99px; border: 1px solid rgba(255,255,255,0.28);
+      pointer-events: none; letter-spacing: 0.4px;
+    }
+    #map { width: 100%; height: 100%; display: block; border-radius: 50%; }
+    #northBadge {
+      position: fixed; left: calc(71px + env(safe-area-inset-left)); top: calc(4px + env(safe-area-inset-top));
+      width: 18px; height: 18px;
+      background: #111; color: #ffe082; font: 900 10px/15px Arial, sans-serif;
+      text-align: center; border-radius: 50%; border: 1.5px solid #fff; z-index: 11;
+    }
+
+    #missionTimer {
+      position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(214px + env(safe-area-inset-top));
+      font: 900 13px/1.2 'Courier New', monospace; color: #ff8b8b;
+      background: rgba(12,10,16,0.78); padding: 4px 8px; border-radius: 5px;
+      border-left: 3px solid #ff3b30; display: none; pointer-events: none; z-index: 10;
+    }
+    #garageBtn {
+      position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      background: linear-gradient(180deg, #28a745, #186a2c); color: #fff; border: 2px solid #fff;
+      border-radius: 10px; padding: 8px 18px; font: 900 14px system-ui, sans-serif; letter-spacing: 0.8px;
+      display: none; z-index: 18; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+    }
+    #garagePanel {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.74); z-index: 26; padding: 14px;
+    }
+    .swatchRow { display: flex; flex-wrap: wrap; gap: 6px; }
+    .swatch {
+      width: 28px; height: 28px; border-radius: 6px; border: 2px solid rgba(255,255,255,0.45); cursor: pointer;
+    }
+    .swatch:active { transform: scale(0.9); }
+    #closeGarage {
+      background: #b82424; color: #fff; border: none; border-radius: 7px; padding: 4px 10px;
+      font: 800 12px system-ui, sans-serif; cursor: pointer;
+    }
+    #trainStatus {
+      position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%);
+      font: 800 11px/1.2 system-ui, sans-serif; color: #cde8ff;
+      background: rgba(10,16,24,0.72); padding: 4px 10px; border-radius: 6px;
+      border: 1px solid rgba(100,180,255,0.4); display: none; pointer-events: none; z-index: 12;
+    }
+    #mission {
+      position: fixed; left: calc(14px + env(safe-area-inset-left)); top: calc(152px + env(safe-area-inset-top));
+      max-width: min(50vw, 290px);
+      font: 700 12px/1.3 system-ui, sans-serif; color: #ffe57a;
+      background: rgba(8,10,14,0.65); padding: 5px 9px; border-radius: 6px;
+      border-left: 3px solid #ffc107; text-shadow: 0 1px 2px #000;
+      pointer-events: none; z-index: 10;
+    }
+
+    /* === GTA SAN ANDREAS STYLE TOP-RIGHT HUD === */
+    #saHud {
+      position: fixed; right: calc(14px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top));
+      display: flex; gap: 10px; align-items: flex-start; z-index: 12;
+    }
+    #statsCol { text-align: right; pointer-events: none; }
+    #time {
+      font: 800 17px/1 'Courier New', monospace; color: #f4f4f0;
+      text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000;
+      letter-spacing: 1px;
+    }
+    .saBar {
+      width: 116px; height: 9px; background: rgba(0,0,0,0.78);
+      border: 1.5px solid #000; margin: 4px 0 3px auto; overflow: hidden;
+    }
+    #hp { height: 100%; width: 100%; background: linear-gradient(180deg, #e03c3c, #991a1a); transition: width 0.1s; }
+    #armor { height: 100%; width: 100%; background: linear-gradient(180deg, #cfd8e3, #6d85a3); transition: width 0.1s; }
+    #money {
+      font: 900 22px/1.05 Impact, 'Arial Narrow', sans-serif; color: #4ba843; letter-spacing: 0.6px;
+      text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, -1.5px 1.5px 0 #000, 1.5px 1.5px 0 #000;
+    }
+    #stars {
+      font-size: 19px; color: #ffd43b; min-height: 22px; letter-spacing: 2px;
+      text-shadow: -1.5px -1.5px 0 #000, 1.5px -1.5px 0 #000, 0 2px 6px rgba(255,190,0,0.6);
+    }
+
+    /* Weapon Icon Box */
+    #weapon {
+      width: 66px; height: 68px; border-radius: 10px;
+      background: rgba(12,15,20,0.72); border: 2px solid rgba(255,255,255,0.45);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    #weapon:active { transform: scale(0.92); background: rgba(255,255,255,0.18); }
+    #wname { font: 800 10px/1 system-ui, sans-serif; color: #ffe082; letter-spacing: 0.5px; margin-top: 2px; }
+    #ammo { font: 900 13px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 2px #000; margin-top: 2px; }
+
+    #miniActions {
+      position: fixed; right: calc(14px + env(safe-area-inset-right)); top: calc(96px + env(safe-area-inset-top));
+      display: flex; gap: 6px; z-index: 12;
+    }
+    .miniBtn {
+      background: rgba(10,12,18,0.72); color: #fff; border: 1.5px solid rgba(255,255,255,0.3);
+      border-radius: 7px; padding: 5px 8px; font: 700 12px system-ui, sans-serif; cursor: pointer;
+    }
+    .miniBtn:active { transform: scale(0.92); }
+
+    /* GTA San Andreas / GTA V Style Tabbed Pause Menu (zero blur -> instant open!) */
+    #settingsPanel {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(4,6,10,0.88); z-index: 25; padding: 12px;
+    }
+    .settingsCard {
+      width: min(490px, 95vw); max-height: 92vh; display: flex; flex-direction: column;
+      background: #10141c; border: 2px solid #d4a438; border-radius: 6px;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,255,255,0.08);
+      font-family: system-ui, sans-serif; overflow: hidden;
+    }
+    .gtaHdr {
+      background: linear-gradient(90deg, #161d29, #1f2b3a 60%, #141920);
+      border-bottom: 2px solid #d4a438; padding: 12px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .gtaHdr h2 {
+      font: 900 22px/1 Impact, 'Arial Black', sans-serif; color: #f8fafc;
+      letter-spacing: 2px; margin: 0; text-transform: uppercase;
+      text-shadow: 2px 2px 0 #000;
+    }
+    .gtaHdr .gtaSub { font: 800 10px/1 system-ui, sans-serif; color: #eab308; letter-spacing: 1.5px; margin-top: 3px; }
+    .gtaTabs {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: #0a0d12; border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .gtaTab {
+      padding: 10px 4px; border: none; border-bottom: 3px solid transparent;
+      background: transparent; color: #94a3b8;
+      font: 900 11px/1 system-ui, sans-serif; letter-spacing: 1px; cursor: pointer;
+      text-transform: uppercase;
+    }
+    .gtaTab.active {
+      color: #fef08a; background: rgba(212,164,56,0.14); border-bottom-color: #eab308;
+    }
+    .gtaBody {
+      padding: 14px 16px; overflow-y: auto; flex: 1; touch-action: pan-y;
+    }
+    .gtaPane { display: none; }
+    .gtaPane.active { display: block; }
+    .setRow { margin-bottom: 13px; }
+    .setLabel {
+      font: 800 11px system-ui, sans-serif; color: #e2e8f0; text-transform: uppercase;
+      letter-spacing: 0.8px; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .segGroup { display: flex; gap: 5px; flex-wrap: wrap; }
+    .segBtn {
+      flex: 1 0 20%; padding: 8px 6px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.22);
+      background: #1a202c; color: #cbd5e1; font: 800 11px system-ui, sans-serif; cursor: pointer;
+      letter-spacing: 0.4px;
+    }
+    .segBtn.sel { background: #3b9c4a; color: #ffffff; border-color: #a3e635; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
+    .gtaStatGrid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+      padding: 10px 12px; border-radius: 4px; margin-top: 8px;
+    }
+    .gtaStatRow .lbl { font: 800 9.5px system-ui, sans-serif; color: #94a3b8; letter-spacing: 0.8px; margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .gtaBar { height: 7px; background: #070a0f; border: 1px solid rgba(255,255,255,0.18); overflow: hidden; }
+    .gtaBar > i { display: block; height: 100%; background: linear-gradient(90deg, #2d8a3e, #84cc16); transition: width 0.2s; }
+    .gtaActionGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .gtaActBtn {
+      padding: 10px 8px; border-radius: 3px; border: 1.5px solid rgba(255,255,255,0.28);
+      background: #1e293b; color: #f8fafc; font: 900 11px system-ui, sans-serif;
+      letter-spacing: 0.6px; cursor: pointer; text-transform: uppercase;
+    }
+    .gtaActBtn.green { background: #1e6b34; border-color: #4ade80; }
+    .gtaActBtn.amber { background: #854d0e; border-color: #facc15; }
+    .gtaFoot {
+      background: #0a0d12; border-top: 1px solid rgba(255,255,255,0.12);
+      padding: 8px 16px; display: flex; justify-content: space-between; align-items: center;
+      font: 700 10px system-ui, sans-serif; color: #94a3b8; letter-spacing: 0.6px;
+    }
+    #sensSlider { width: 100%; accent-color: #4ade80; height: 22px; touch-action: pan-x; }
+    #closeSettings {
+      background: #991b1b; color: #fff; border: 1px solid #f87171; border-radius: 3px; padding: 6px 12px;
+      font: 900 11px system-ui, sans-serif; letter-spacing: 0.8px; cursor: pointer;
+    }
+
+    #msg {
+      position: fixed; left: 12%; right: 12%; top: 20%;
+      text-align: center; font: 900 22px/1.25 Impact, system-ui, sans-serif; color: #fff4c2;
+      text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000;
+      transition: opacity 0.25s; opacity: 0; pointer-events: none; z-index: 16;
+    }
+
+    #speed {
+      position: fixed; right: calc(112px + env(safe-area-inset-right)); bottom: calc(158px + env(safe-area-inset-bottom));
+      font: 900 22px/1 Impact, sans-serif; color: #a8f0ff;
+      text-shadow: -1.5px -1.5px 0 #000, 1.5px 1.5px 0 #000;
+      pointer-events: none; z-index: 10; display: none;
+    }
+
+    #cross {
+      display: none; position: fixed; left: 50%; top: 43%;
+      width: 24px; height: 24px; margin: -12px;
+      border: 2px solid rgba(255,255,255,0.8); border-radius: 50%;
+      box-shadow: 0 0 6px rgba(0,0,0,0.65); pointer-events: none; z-index: 9;
+    }
+    #cross::after {
+      content: ''; position: absolute; left: 50%; top: 50%;
+      width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #ff3b30;
+    }
+
+    #hurt {
+      position: fixed; inset: 0;
+      box-shadow: inset 0 0 95px 38px rgba(215, 22, 22, 0.9);
+      opacity: 0; pointer-events: none; z-index: 14; transition: opacity 0.1s;
+    }
+
+    /* === ON-FOOT THUMBSTICK === */
+    #base {
+      display: none; position: fixed; width: 118px; height: 118px; margin: -59px;
+      border-radius: 50%; border: 2px solid rgba(255,255,255,0.42);
+      background: radial-gradient(circle, rgba(255,255,255,0.06), rgba(0,0,0,0.34));
+      pointer-events: none; z-index: 11;
+    }
+    #knob {
+      position: absolute; left: 33px; top: 33px; width: 52px; height: 52px;
+      border-radius: 50%; background: rgba(255,255,255,0.52);
+      border: 2px solid rgba(255,255,255,0.75);
+    }
+
+    /* === MOBILE ACTION BUTTONS (zero backdrop-filter blur -> instant 0-stall Android WebView!) === */
+    .saBtn {
+      position: fixed; display: none; align-items: center; justify-content: center; flex-direction: column;
+      border: 2.5px solid rgba(255,255,255,0.68); color: #fff;
+      background: rgba(14,17,24,0.74);
+      font: 900 12px/1 system-ui, sans-serif; letter-spacing: 0.4px;
+      text-shadow: 0 1px 3px #000; z-index: 12;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 12px rgba(0,0,0,0.52);
+      will-change: transform;
+    }
+    .saBtn:active, .saBtn.active { transform: scale(0.92); background: rgba(255,255,255,0.28); }
+    .saBtn svg { width: 28px; height: 28px; fill: #fff; }
+    #speed.lowHp { color: #ff6b6b; text-shadow: -1.5px -1.5px 0 #000, 1.5px 1.5px 0 #000, 0 0 12px rgba(255,45,45,0.7); }
+
+    /* On-Foot Right Cluster */
+    #fire   { right: calc(18px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom)); width: 82px; height: 82px; border-radius: 50%; background: rgba(175,32,26,0.76); }
+    #sprint { right: calc(26px + env(safe-area-inset-right)); bottom: calc(122px + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; }
+    #jump   { right: calc(112px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); width: 64px; height: 64px; border-radius: 50%; }
+    #act    { right: calc(108px + env(safe-area-inset-right)); bottom: calc(104px + env(safe-area-inset-bottom)); width: 64px; height: 64px; border-radius: 50%; background: rgba(220,145,16,0.82); }
+
+    /* Driving Left Steering Arrows */
+    #steerL { left: calc(18px + env(safe-area-inset-left)); bottom: calc(26px + env(safe-area-inset-bottom)); width: 78px; height: 78px; border-radius: 16px; }
+    #steerR { left: calc(108px + env(safe-area-inset-left)); bottom: calc(26px + env(safe-area-inset-bottom)); width: 78px; height: 78px; border-radius: 16px; }
+
+    /* Driving Right Pedals */
+    #gas    { right: calc(18px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 76px; height: 116px; border-radius: 14px; background: rgba(26,120,46,0.78); }
+    #brake  { right: calc(106px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 74px; height: 78px; border-radius: 14px; background: rgba(162,28,24,0.78); }
+    #drift  { right: calc(108px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); width: 66px; height: 42px; border-radius: 10px; font-size: 11px; }
+    #hornBtn{ right: calc(186px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom)); width: 52px; height: 52px; border-radius: 50%; font-size: 10px; }
+    #camBtn { right: calc(186px + env(safe-area-inset-right)); bottom: calc(92px + env(safe-area-inset-bottom)); width: 52px; height: 52px; border-radius: 50%; font-size: 10px; }
+    #flyUp  { left: calc(18px + env(safe-area-inset-left)); bottom: calc(116px + env(safe-area-inset-bottom)); width: 78px; height: 56px; border-radius: 14px; background: rgba(28,118,195,0.82); font-size: 12px; }
+    #flyDown{ left: calc(108px + env(safe-area-inset-left)); bottom: calc(116px + env(safe-area-inset-bottom)); width: 78px; height: 56px; border-radius: 14px; background: rgba(196,112,24,0.82); font-size: 12px; }
+
+    /* Full-Screen GTA San Andreas Map + Fast Travel + Stats Modal */
+    #fullMapPanel {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(5,8,12,0.92); z-index: 28; padding: 10px;
+    }
+    .mapModalCard {
+      width: min(680px, 96vw); max-height: 94vh; overflow-y: auto;
+      background: rgba(14,18,26,0.98); border: 2px solid rgba(255,212,96,0.75);
+      border-radius: 14px; padding: 12px 14px; box-shadow: 0 14px 40px rgba(0,0,0,0.88);
+      font-family: system-ui, sans-serif;
+    }
+    .mapModalCard h2 {
+      font: 900 17px Impact, sans-serif; color: #ffe082; letter-spacing: 1.2px;
+      margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+    }
+    #fullMapCanvas {
+      width: 100%; height: auto; max-height: 50vh; border-radius: 10px;
+      border: 2px solid rgba(255,255,255,0.28); background: #263e28; display: block;
+    }
+    .statStrip {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0;
+    }
+    .statBox {
+      background: rgba(255,255,255,0.06); border-radius: 7px; padding: 5px 6px;
+      border: 1px solid rgba(255,255,255,0.14); text-align: center;
+    }
+    .statBox .lbl { font: 700 9px system-ui, sans-serif; color: #94a3b8; letter-spacing: 0.5px; }
+    .statBox .val { font: 900 13px system-ui, sans-serif; color: #ffe082; margin-top: 1px; }
+    .ftGrid { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .ftBtn {
+      flex: 1 0 22%; padding: 6px 5px; border-radius: 7px; font: 800 10.5px system-ui, sans-serif;
+      border: 1.5px solid rgba(255,255,255,0.24); background: rgba(40,60,92,0.55); color: #f1f5f9; cursor: pointer;
+    }
+    .ftBtn.planeBtn { background: linear-gradient(180deg, #e0761c, #a4410b); border-color: #ffd43b; color: #fff; }
+    .ftBtn:active { transform: scale(0.95); }
+
+    #desktopHint {
+      position: fixed; left: 14px; bottom: 10px;
+      font: 600 11px/1.3 system-ui, sans-serif; color: rgba(255,255,255,0.86);
+      background: rgba(0,0,0,0.52); padding: 5px 10px; border-radius: 6px;
+      pointer-events: none; z-index: 10;
+    }
+
+    #intro {
+      position: fixed; inset: 0;
+      background: linear-gradient(160deg, rgba(16,12,24,0.9), rgba(182,78,24,0.84) 55%, rgba(16,12,20,0.94));
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; text-align: center; padding: 20px; z-index: 30;
+    }
+    #intro h1 {
+      font: 900 clamp(42px, 9vw, 68px)/0.95 Impact, sans-serif; letter-spacing: 3px; color: #ffe082;
+      text-shadow: -3px -3px 0 #000, 3px -3px 0 #000, -3px 3px 0 #000, 3px 3px 0 #000, 0 8px 24px #000;
+    }
+    #intro .sub { font: 800 14px/1 system-ui, sans-serif; letter-spacing: 4px; color: #ffba5c; text-transform: uppercase; }
+    #intro p { font: 14px/1.6 system-ui, sans-serif; max-width: 460px; color: #f6eee5; text-shadow: 0 1px 3px #000; }
+    #start {
+      border: 3px solid #fff; width: 220px; height: 54px; border-radius: 10px;
+      font: 900 24px Impact, sans-serif; letter-spacing: 2px;
+      background: linear-gradient(180deg, #ffca3a, #cf710a); color: #160c02;
+      cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+    }
+    #start:active { transform: scale(0.96); }
+
+    @media (pointer: coarse) { #desktopHint { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="radarWrap" title="Map Zoom badalne ke liye tap karo"><canvas id="map" width="130" height="130"></canvas><div id="mapZoomBadge">CITY</div></div>
+  <div id="northBadge">N</div>
+  <div id="partBadge" style="position:fixed;left:calc(14px + env(safe-area-inset-left));top:calc(134px + env(safe-area-inset-top));font:800 9.5px/1.2 system-ui,sans-serif;color:#ffe082;background:rgba(12,16,24,0.84);padding:2px 7px;border-radius:4px;border:1px solid rgba(255,212,96,0.45);letter-spacing:0.6px;pointer-events:none;z-index:11;">PART 1 · MUMBAI METRO</div>
+  <div id="mission" style="top:calc(154px + env(safe-area-inset-top));">Contract load ho raha hai...</div>
+  <div id="missionTimer"></div>
+  <div id="trainStatus"></div>
+  <button id="garageBtn" type="button">🔧 CUSTOMIZE GARAGE</button>
+
+  <!-- Functional Vehicle Customization Garage Modal -->
+  <div id="garagePanel">
+    <div class="settingsCard" style="max-height:90vh;overflow-y:auto">
+      <h2>PAY &amp; SPRAY GARAGE <button id="closeGarage" type="button">✕</button></h2>
+      <div class="setRow">
+        <div class="setLabel"><span>Paint Color</span></div>
+        <div class="swatchRow" id="paintSwatches">
+          <button class="swatch" data-paint="0x8f2222" style="background:#8f2222" type="button" title="Crimson"></button>
+          <button class="swatch" data-paint="0x1c3a5e" style="background:#1c3a5e" type="button" title="Midnight Blue"></button>
+          <button class="swatch" data-paint="0x9c958c" style="background:#9c958c" type="button" title="Silver Taupe"></button>
+          <button class="swatch" data-paint="0x266634" style="background:#266634" type="button" title="Forest Green"></button>
+          <button class="swatch" data-paint="0xd48e24" style="background:#d48e24" type="button" title="Burnt Ochre"></button>
+          <button class="swatch" data-paint="0x16191e" style="background:#16191e" type="button" title="Obsidian"></button>
+          <button class="swatch" data-paint="0xe2e4e8" style="background:#e2e4e8" type="button" title="Pearl White"></button>
+          <button class="swatch" data-paint="0x5a1b2c" style="background:#5a1b2c" type="button" title="Royal Maroon"></button>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLabel"><span>Finish / Skin</span></div>
+        <div class="segGroup">
+          <button class="segBtn" data-finish="metallic" type="button">METAL</button>
+          <button class="segBtn" data-finish="matte" type="button">MATTE</button>
+          <button class="segBtn" data-finish="chrome" type="button">CHROME</button>
+          <button class="segBtn" data-finish="gloss" type="button">GLOSS</button>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLabel"><span>Wheels / Rims</span></div>
+        <div class="segGroup">
+          <button class="segBtn" data-rim="0xd8dde4" type="button">CHROME</button>
+          <button class="segBtn" data-rim="0xd4a428" type="button">GOLD</button>
+          <button class="segBtn" data-rim="0x1a1d22" type="button">BLACK</button>
+          <button class="segBtn" data-rim="0x8f9aa3" type="button">ALLOY</button>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLabel"><span>Body Mod</span></div>
+        <div class="segGroup">
+          <button class="segBtn" data-mod="stock" type="button">STOCK</button>
+          <button class="segBtn" data-mod="spoiler" type="button">SPOILER</button>
+          <button class="segBtn" data-mod="bullbar" type="button">BULLBAR</button>
+          <button class="segBtn" data-mod="full" type="button">FULL KIT</button>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLabel"><span>Headlights</span></div>
+        <div class="segGroup">
+          <button class="segBtn" data-light="0xffeed0" type="button">WARM</button>
+          <button class="segBtn" data-light="0xdcf0ff" type="button">XENON</button>
+          <button class="segBtn" data-light="0xffaa33" type="button">AMBER</button>
+          <button class="segBtn" data-light="0x6cb8ff" type="button">BLUE</button>
+        </div>
+      </div>
+      <div class="setRow">
+        <div class="setLabel"><span>Spawn Vehicle</span></div>
+        <div class="segGroup" style="flex-wrap:wrap">
+          <button class="segBtn" data-spawn="sports" type="button" style="flex:1 0 28%">GT</button>
+          <button class="segBtn" data-spawn="bike" type="button" style="flex:1 0 28%">BIKE</button>
+          <button class="segBtn" data-spawn="jeep" type="button" style="flex:1 0 28%">SUV</button>
+          <button class="segBtn" data-spawn="sedan" type="button" style="flex:1 0 28%">SEDAN</button>
+          <button class="segBtn" data-spawn="taxi" type="button" style="flex:1 0 28%">TAXI</button>
+          <button class="segBtn" data-spawn="auto" type="button" style="flex:1 0 28%">AUTO</button>
+          <button class="segBtn" data-spawn="truck" type="button" style="flex:1 0 28%">TRUCK</button>
+          <button class="segBtn" data-spawn="bus" type="button" style="flex:1 0 28%">BUS</button>
+          <button class="segBtn" data-spawn="plane" type="button" style="flex:1 0 28%;background:#d96224;color:#fff;border-color:#ffd43b">✈ PLANE</button>
+        </div>
+      </div>
+      <button id="btnRepairGarage" type="button" style="width:100%;padding:9px;border-radius:8px;border:2px solid #fff;background:#1e8438;color:#fff;font:900 13px system-ui,sans-serif;cursor:pointer">REPAIR &amp; CLEAR WANTED STARS (₹200)</button>
+    </div>
+  </div>
+
+  <div id="saHud">
+    <div id="statsCol">
+      <div id="time">17:20</div>
+      <div class="saBar"><div id="hp"></div></div>
+      <div class="saBar" style="height:6px"><div id="armor"></div></div>
+      <div class="saBar" style="height:4px;margin-top:2px"><div id="stamina" style="height:100%;width:100%;background:linear-gradient(180deg,#ffd43b,#d98a12);transition:width 0.08s"></div></div>
+      <div id="money">₹250</div>
+      <div id="stars"></div>
+    </div>
+    <div id="weapon" title="Tap ya 1-4 se gun badlein">
+      <svg id="wIcon" width="34" height="28" viewBox="0 0 36 28" fill="#fff"></svg>
+      <div id="wname">PISTOL</div>
+      <div id="ammo">36</div>
+    </div>
+  </div>
+  <div id="miniActions">
+    <button id="btnMap" class="miniBtn" type="button" title="Full Map & Fast Travel">🗺 MAP</button>
+    <button id="btnRadio" class="miniBtn" type="button" title="Radio">📻</button>
+    <button id="btnMute" class="miniBtn" type="button" title="Audio">🔊</button>
+    <button id="btnLights" class="miniBtn" type="button" title="Headlights">💡</button>
+    <button id="btnSettings" class="miniBtn" type="button" title="Settings">⚙</button>
+  </div>
+
+  <!-- Full-Screen Interactive Map + Stats + Fast Travel + Quick Vehicle Spawn -->
+  <div id="fullMapPanel">
+    <div class="mapModalCard">
+      <h2>DHOOL NAGAR MAP &amp; STATS <button id="closeMap" type="button" style="background:#b82424;color:#fff;border:none;border-radius:7px;padding:4px 10px;font:800 12px system-ui,sans-serif;cursor:pointer">✕</button></h2>
+      <canvas id="fullMapCanvas" width="620" height="400"></canvas>
+      <div class="statStrip">
+        <div class="statBox"><div class="lbl">RESPECT</div><div class="val" id="statRespect">5%</div></div>
+        <div class="statBox"><div class="lbl">DRIVING</div><div class="val" id="statDrive">10%</div></div>
+        <div class="statBox"><div class="lbl">FLYING</div><div class="val" id="statFly">0%</div></div>
+        <div class="statBox"><div class="lbl">MISSIONS</div><div class="val" id="statMiss">0/20</div></div>
+      </div>
+      <div class="setLabel" style="margin-bottom:3px"><span>Fast Travel (1-Tap Teleport)</span></div>
+      <div class="ftGrid">
+        <button class="ftBtn" data-tp="146,77" type="button">Grove St Spawn</button>
+        <button class="ftBtn planeBtn" data-tp="-218,-20" type="button">✈ Airport Runway</button>
+        <button class="ftBtn" data-tp="0,17" type="button">Mumbai Chowk</button>
+        <button class="ftBtn" data-tp="146,-132" type="button">BKC Towers</button>
+        <button class="ftBtn" data-tp="640,-292" type="button">Kaveri Suburbs</button>
+        <button class="ftBtn" data-tp="-590,-532" type="button">Malabar Hills</button>
+        <button class="ftBtn" data-tp="0,-502" type="button">Lonavala Fort</button>
+        <button class="ftBtn" data-tp="112,508" type="button">Palm Island</button>
+        <button class="ftBtn" data-tp="450,-20" type="button">Cyber Hub</button>
+        <button class="ftBtn" data-tp="-454,160" type="button">Port Docks</button>
+        <button class="ftBtn" data-tp="-34,256" type="button">Marina Yachts</button>
+        <button class="ftBtn" data-tp="200,-24" type="button">Surat Stadium</button>
+      </div>
+      <div class="setLabel" style="margin:8px 0 3px"><span>Quick Spawn (Cars &amp; Airplane)</span></div>
+      <div class="ftGrid">
+        <button class="ftBtn planeBtn" data-qspawn="plane" type="button">✈ AIRPLANE</button>
+        <button class="ftBtn" data-qspawn="sports" type="button">GT Sports</button>
+        <button class="ftBtn" data-qspawn="bike" type="button">Bullet Bike</button>
+        <button class="ftBtn" data-qspawn="jeep" type="button">SUV Jeep</button>
+        <button class="ftBtn" data-qspawn="taxi" type="button">Kaali-Peeli</button>
+        <button class="ftBtn" data-qspawn="auto" type="button">Auto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GTA San Andreas / GTA V Style Tabbed Pause & Settings Menu -->
+  <div id="settingsPanel">
+    <div class="settingsCard">
+      <div class="gtaHdr">
+        <div>
+          <h2>PAUSE MENU</h2>
+          <div class="gtaSub">DHOOL NAGAR · GROVE STREET EDITION</div>
+        </div>
+        <button id="closeSettings" type="button">RESUME ✕</button>
+      </div>
+      <div class="gtaTabs">
+        <button class="gtaTab active" data-gtab="display" type="button">DISPLAY</button>
+        <button class="gtaTab" data-gtab="world" type="button">WORLD</button>
+        <button class="gtaTab" data-gtab="heroes" type="button">HEROES</button>
+        <button class="gtaTab" data-gtab="controls" type="button">CONTROLS</button>
+      </div>
+      <div class="gtaBody">
+        <!-- TAB 1: DISPLAY -->
+        <div class="gtaPane active" data-gpane="display">
+          <div class="setRow">
+            <div class="setLabel"><span>Graphics Quality</span><span id="ultraTag" style="color:#4ade80;font-size:10px"></span></div>
+            <div class="segGroup">
+              <button class="segBtn" data-gfx="low" type="button">LOW</button>
+              <button class="segBtn" data-gfx="medium" type="button">MEDIUM</button>
+              <button class="segBtn" data-gfx="high" type="button">HIGH</button>
+              <button class="segBtn" data-gfx="ultra" type="button">ULTRA</button>
+            </div>
+            <div class="gtaStatGrid">
+              <div class="gtaStatRow"><div class="lbl"><span>FPS SMOOTH</span><span id="barFpsLbl">88%</span></div><div class="gtaBar"><i id="barFps" style="width:88%"></i></div></div>
+              <div class="gtaStatRow"><div class="lbl"><span>SHADOWS</span><span id="barShdLbl">50%</span></div><div class="gtaBar"><i id="barShd" style="width:50%"></i></div></div>
+              <div class="gtaStatRow"><div class="lbl"><span>DRAW DIST</span><span id="barDstLbl">65%</span></div><div class="gtaBar"><i id="barDst" style="width:65%"></i></div></div>
+              <div class="gtaStatRow"><div class="lbl"><span>FX DETAIL</span><span id="barFxLbl">40%</span></div><div class="gtaBar"><i id="barFx" style="width:40%"></i></div></div>
+            </div>
+          </div>
+          <div class="gtaActionGrid">
+            <button class="gtaActBtn" id="setBtnCam" type="button">📷 CYCLE CAMERA</button>
+            <button class="gtaActBtn" id="setBtnLights" type="button">💡 HEADLIGHTS</button>
+            <button class="gtaActBtn" id="setBtnRefl" type="button">🪞 REFLECTION: AUTO</button>
+            <button class="gtaActBtn" id="setBtnSSR" type="button">💧 SSR: AUTO</button>
+            <button class="gtaActBtn" id="setBtnProc" type="button">🏛 PROC CITY: ON</button>
+            <button class="gtaActBtn" id="setBtnGfx139" type="button">🐦 BOIDS/FX/DISP: ON</button>
+          </div>
+          <button class="gtaActBtn" id="setBtnSkel" type="button" style="width:100%;margin-top:8px">🦴 SKELETON RIG VIEW: OFF</button>
+        </div>
+
+        <!-- TAB 2: WORLD -->
+        <div class="gtaPane" data-gpane="world">
+          <div class="setRow">
+            <div class="setLabel"><span>Weather</span></div>
+            <div class="segGroup">
+              <button class="segBtn" data-weather="auto" type="button">AUTO</button>
+              <button class="segBtn" data-weather="clear" type="button">CLEAR</button>
+              <button class="segBtn" data-weather="fog" type="button">FOG</button>
+              <button class="segBtn" data-weather="rain" type="button">RAIN</button>
+            </div>
+          </div>
+          <div class="setRow">
+            <div class="setLabel"><span>Time of Day</span></div>
+            <div class="segGroup">
+              <button class="segBtn" data-time="auto" type="button">AUTO</button>
+              <button class="segBtn" data-time="dawn" type="button">DAWN</button>
+              <button class="segBtn" data-time="day" type="button">DAY</button>
+              <button class="segBtn" data-time="sunset" type="button">SUNSET</button>
+              <button class="segBtn" data-time="night" type="button">NIGHT</button>
+            </div>
+          </div>
+          <div class="setRow" style="margin-bottom:0">
+            <div class="setLabel"><span>Fast Travel</span></div>
+            <div class="ftGrid">
+              <button class="ftBtn" data-stp="146,77" type="button">Grove St</button>
+              <button class="ftBtn" data-stp="0,17" type="button">Chowk</button>
+              <button class="ftBtn" data-stp="-74,0" type="button">Bazaar</button>
+              <button class="ftBtn" data-stp="212,180" type="button">Gaon</button>
+              <button class="ftBtn" data-stp="196,-54" type="button">Flyover</button>
+              <button class="ftBtn planeBtn" data-stp="-218,-20" type="button">✈ Airport</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: HEROES -->
+        <div class="gtaPane" data-gpane="heroes">
+          <div class="setRow">
+            <div class="setLabel"><span>Legendary Hero Squad</span></div>
+            <div class="segGroup">
+              <button class="segBtn" data-outfit="rigged" type="button">🦴 RIGGED 3D</button>
+              <button class="segBtn" data-outfit="scarlet" type="button">CHAOS WITCH</button>
+              <button class="segBtn" data-outfit="mystic" type="button">MYSTIC</button>
+              <button class="segBtn" data-outfit="emerald" type="button">TRICKSTER</button>
+              <button class="segBtn" data-outfit="titan" type="button">RAGE TITAN</button>
+              <button class="segBtn" data-outfit="webhero" type="button">WEB ACROBAT</button>
+              <button class="segBtn" data-outfit="thunder" type="button">THUNDER</button>
+              <button class="segBtn" data-outfit="techfly" type="button">TECH FLYER</button>
+              <button class="segBtn" data-outfit="shieldcap" type="button">CAPTAIN</button>
+              <button class="segBtn" data-outfit="panther" type="button">PANTHER</button>
+              <button class="segBtn" data-outfit="archer" type="button">HAWKEYE</button>
+              <button class="segBtn" data-outfit="widow" type="button">WIDOW</button>
+              <button class="segBtn" data-outfit="vision" type="button">VISION</button>
+            </div>
+          </div>
+          <div class="setRow" style="margin-bottom:0">
+            <div class="setLabel"><span>Classic &amp; Tactical</span></div>
+            <div class="segGroup">
+              <button class="segBtn" data-outfit="cj" type="button">CJ</button>
+              <button class="segBtn" data-outfit="warrior" type="button">WARRIOR</button>
+              <button class="segBtn" data-outfit="sniper" type="button">SNIPER</button>
+              <button class="segBtn" data-outfit="ninja" type="button">CYBER NINJA</button>
+              <button class="segBtn" data-outfit="police" type="button">SWAT</button>
+              <button class="segBtn" data-outfit="rider" type="button">GHOST RIDER</button>
+              <button class="segBtn" data-outfit="claret" type="button">CLARET</button>
+              <button class="segBtn" data-outfit="cyborg" type="button">CYBORG</button>
+              <button class="segBtn" data-outfit="skeleton" type="button">SKELETON</button>
+              <button class="segBtn" data-outfit="peasant" type="button">PEASANT</button>
+              <button class="segBtn" data-outfit="ranger" type="button">RANGER</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: CONTROLS & AUDIO -->
+        <div class="gtaPane" data-gpane="controls">
+          <div class="setRow">
+            <div class="setLabel"><span>Camera Sensitivity</span><span id="sensVal">1.0×</span></div>
+            <input id="sensSlider" type="range" min="0.4" max="2.0" step="0.1" value="1.0">
+          </div>
+          <div class="gtaActionGrid">
+            <button class="gtaActBtn" id="setBtnMute" type="button">🔊 AUDIO: ON</button>
+            <button class="gtaActBtn" id="setBtnRadio" type="button">📻 RADIO</button>
+            <button class="gtaActBtn green" id="setBtnSave" type="button">💾 SAVE GAME</button>
+            <button class="gtaActBtn amber" id="setBtnClearWanted" type="button">★ CLEAR STARS</button>
+          </div>
+          <button class="gtaActBtn" id="setBtnSmoothReset" type="button" style="width:100%;margin-top:8px">⚡ RESET SMOOTH GRAPHICS (MEDIUM)</button>
+        </div>
+      </div>
+      <div class="gtaFoot">
+        <span id="gtaZoneFoot">GROVE MOHALLA</span>
+        <span>v13.9 · ANDROID</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="msg"></div>
+  <div id="speed">0 KM/H</div>
+  <div id="cross"></div>
+  <div id="hurt"></div>
+  <div id="base"><div id="knob"></div></div>
+
+  <!-- On-Foot Controls -->
+  <button id="fire" class="saBtn" type="button">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="#fff" stroke-width="2"/></svg>
+    <span>FIRE</span>
+  </button>
+  <button id="sprint" class="saBtn" type="button">
+    <svg viewBox="0 0 24 24"><path d="M13.5 5.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm-4 14.5l1.5-5 2.5 2v5h2v-6.5l-2.5-2.5.8-3c1.2 1.2 3 2 5 2v-2c-1.5 0-2.8-.8-3.6-2l-1-1.6c-.4-.6-1-1-1.8-1-.3 0-.6.1-.8.1L6 8.3V13h2V9.6l1.8-.7-1.6 8.1-4.9-1-.4 2 6.6 2z"/></svg>
+    <span>RUN</span>
+  </button>
+  <button id="jump" class="saBtn" type="button">
+    <svg viewBox="0 0 24 24"><path d="M12 4l-7 8h4.5v8h5v-8H19z"/></svg>
+    <span>JUMP</span>
+  </button>
+  <button id="act" class="saBtn" type="button">
+    <svg viewBox="0 0 24 24"><path d="M5 11l1.5-4.5h11L19 11v6h-2v-1.5H7V17H5v-6zm2.2-1h9.6l-1-3H8.2l-1 3zM7.5 14a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4zm9 0a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z"/></svg>
+    <span id="actTxt">CAR</span>
+  </button>
+
+  <!-- Driving Controls -->
+  <button id="steerL" class="saBtn" type="button">
+    <svg viewBox="0 0 24 24" style="width:40px;height:40px"><path d="M16 4l-9 8 9 8z"/></svg>
+  </button>
+  <button id="steerR" class="saBtn" type="button">
+    <svg viewBox="0 0 24 24" style="width:40px;height:40px"><path d="M8 4l9 8-9 8z"/></svg>
+  </button>
+  <button id="gas" class="saBtn" type="button">
+    <svg viewBox="0 0 24 24" style="width:34px;height:34px"><path d="M12 3l8 10h-5v8H9v-8H4z"/></svg>
+    <span>GAS</span>
+  </button>
+  <button id="brake" class="saBtn" type="button">
+    <svg viewBox="0 0 24 24" style="width:28px;height:28px"><path d="M12 21l8-10h-5V3H9v8H4z"/></svg>
+    <span>BRAKE</span>
+  </button>
+  <button id="drift" class="saBtn" type="button">DRIFT</button>
+  <button id="hornBtn" class="saBtn" type="button">HORN</button>
+  <button id="camBtn" class="saBtn" type="button">CAM</button>
+  <button id="flyUp" class="saBtn" type="button">▲ UP</button>
+  <button id="flyDown" class="saBtn" type="button">▼ DN</button>
+
+  <div id="desktopHint">WASD: Move/Drive · Q/Z: Plane Up/Down · M: Map · R: Radio · Shift: Run · Space: Jump/Drift · E/F: Car/Plane · Click/G: Fire · C: Cam · 1-4: Gun · H: Horn</div>
+
+  <div id="intro">
+    <div class="sub">Dhool Nagar v13.9 · Displacement, Boids, GPU Particles &amp; SSR</div>
+    <h1>INDIA CITY</h1>
+    <p>
+      <b>Naya v13.9:</b> <b>PBR Displacement Maps</b> (3D cobblestone pads, jagged cliff boulders, beach dunes &amp; animated wave plinths) + <b>Reynolds Boids Flocks</b> (48 flapping pigeons/seagulls &amp; 18 pond koi fish!) + <b>GPU Shader Particle System</b> (sunlit dust/fireflies, fountain mist, embers &amp; zero-GC bursts!) + <b>Half-Res Screen-Space Reflection (SSR)</b> on High/Ultra + ALL v13.8 Procedural City, 13-Bone Skinned Rig, Planar Reflections &amp; 12 Avengers!
+    </p>
+    <button id="start" type="button">KHELO</button>
+  </div>
+
+  <script src="lib/three.min.js"></script>
+  <script src="js/asset_loader.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/postprocess.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/v9_proc_world.js"></script>
+  <script src="js/v9_gfx_v139.js"></script>
+  <script src="js/v9_epic_pack.js"></script>
+  <script src="js/v9_heroes_pack.js"></script>
+  <script src="js/v9_rigged_chars.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/v9_sa_pack.js"></script>
+  <script src="js/v9_gtav_pack.js"></script>
+  <script src="js/v9_hero_skills.js"></script>
+</body>
+</html>
